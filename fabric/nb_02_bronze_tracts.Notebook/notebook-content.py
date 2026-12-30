@@ -47,12 +47,13 @@ print("tract rows:", len(pdf))
 print(pdf.columns.tolist())
 display(pdf.head(5))
 
-# Drop the wrong table from the first attempt (it read the instructions tab)
-spark.sql("DROP TABLE IF EXISTS bronze.ffiec_tracts")
-
 df = spark.createDataFrame(pdf).withColumn("file_year", F.lit(year)) \
         .withColumn("_ingested_at", F.current_timestamp())
-df.write.format("delta").mode("overwrite").saveAsTable("bronze.ffiec_tracts")
+w = df.write.format("delta").mode("overwrite").option("mergeSchema", "true")
+if spark.catalog.tableExists("bronze.ffiec_tracts"):
+    w.option("replaceWhere", f"file_year = '{year}'").saveAsTable("bronze.ffiec_tracts")
+else:
+    w.saveAsTable("bronze.ffiec_tracts")
 print("Saved bronze.ffiec_tracts")
 
 # METADATA ********************

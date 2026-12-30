@@ -1,0 +1,247 @@
+{
+  "properties": {
+    "activities": [
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "a2fbde6d-c627-a84a-4633-e41bb42105ef",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "year": {
+              "value": {
+                "value": "@pipeline().parameters.year",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Bronze tracts",
+        "dependsOn": []
+      },
+      {
+        "type": "ForEach",
+        "typeProperties": {
+          "isSequential": true,
+          "items": {
+            "value": "@pipeline().parameters.states",
+            "type": "Expression"
+          },
+          "activities": [
+            {
+              "type": "TridentNotebook",
+              "typeProperties": {
+                "notebookId": "7e4a5419-65d1-b4f9-4f5d-52c085037c1e",
+                "workspaceId": "00000000-0000-0000-0000-000000000000",
+                "parameters": {
+                  "year": {
+                    "value": {
+                      "value": "@pipeline().parameters.year",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "state": {
+                    "value": {
+                      "value": "@item()",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  }
+                }
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Data Quality",
+              "dependsOn": [
+                {
+                  "activity": "Silver",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "TridentNotebook",
+              "typeProperties": {
+                "notebookId": "31a3895e-afc6-9ba0-4a71-f434e0231080",
+                "workspaceId": "00000000-0000-0000-0000-000000000000",
+                "parameters": {
+                  "year": {
+                    "value": {
+                      "value": "@pipeline().parameters.year",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "state": {
+                    "value": {
+                      "value": "@item()",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  }
+                }
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Silver",
+              "dependsOn": [
+                {
+                  "activity": "Bronze HMDA",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "TridentNotebook",
+              "typeProperties": {
+                "notebookId": "64cf2aa1-be22-a9b9-4928-bc632008d8ad",
+                "workspaceId": "00000000-0000-0000-0000-000000000000",
+                "parameters": {
+                  "year": {
+                    "value": {
+                      "value": "@pipeline().parameters.year",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "state": {
+                    "value": {
+                      "value": "@item()",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  }
+                }
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Bronze HMDA",
+              "dependsOn": []
+            },
+            {
+              "type": "Fail",
+              "typeProperties": {
+                "message": {
+                  "value": "@concat('Data quality failed for ', item(), ' ', pipeline().parameters.year)",
+                  "type": "Expression"
+                },
+                "errorCode": "DQ_Failed"
+              },
+              "name": "Fail - Data Quality",
+              "dependsOn": [
+                {
+                  "activity": "Data Quality",
+                  "dependencyConditions": [
+                    "Failed"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Office365Email",
+              "typeProperties": {
+                "body": "<p>@{concat('The data quality checks failed for ', item(), ' ', pipeline().parameters.year, '. Pipeline: ', pipeline().Pipeline, '. Run ID: ', pipeline().RunId, '. Check ops.dq_results in lh_cra for details.')}</p>",
+                "to": "info@vizualsinmotion.com;willabrought@gmail.com",
+                "subject": {
+                  "value": "@concat('CRA pipeline: data quality failed for ', item(), ' ', pipeline().parameters.year)",
+                  "type": "Expression"
+                }
+              },
+              "externalReferences": {
+                "connection": "5d676335-e8b2-4a31-9235-11f7ccbc1031"
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Email - Data Quality failed",
+              "dependsOn": [
+                {
+                  "activity": "Data Quality",
+                  "dependencyConditions": [
+                    "Failed"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "name": "For each state",
+        "dependsOn": [
+          {
+            "activity": "Bronze tracts",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "9f808f4e-714c-b413-4d76-ba4c0218d187",
+          "workspaceId": "00000000-0000-0000-0000-000000000000"
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Gold",
+        "dependsOn": [
+          {
+            "activity": "For each state",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      }
+    ],
+    "parameters": {
+      "year": {
+        "type": "string",
+        "defaultValue": "2024"
+      },
+      "states": {
+        "type": "array",
+        "defaultValue": [
+          "NC",
+          "SC"
+        ]
+      }
+    }
+  }
+}
